@@ -13,6 +13,7 @@ export interface Sock {
 }
 
 export interface WS {
+  binaryType: string;
   accept(): void;
   send(data: ArrayBuffer | Uint8Array): void;
   close(code?: number, reason?: string): void;

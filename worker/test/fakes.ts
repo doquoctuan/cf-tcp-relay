@@ -10,6 +10,7 @@ export type FakeWS = WS & {
 export function fakeWS(): FakeWS {
   const listeners: Record<string, ((ev: any) => void)[]> = {};
   const ws: FakeWS = {
+    binaryType: "blob",
     accepted: false,
     sent: [],
     closes: [],

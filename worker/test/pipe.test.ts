@@ -20,6 +20,33 @@ describe("pipe", () => {
     expect(ws.accepted).toBe(true);
   });
 
+  it("asks the runtime for ArrayBuffer messages (workerd defaults to Blob)", () => {
+    const ws = fakeWS();
+    void pipe(ws, fakeSock());
+    expect(ws.binaryType).toBe("arraybuffer");
+  });
+
+  it("closes with 1011 when too much client data is queued for a slow target", async () => {
+    const ws = fakeWS();
+    const sock = fakeSock();
+    sock.writable = new WritableStream<Uint8Array>({ write: () => new Promise(() => {}) }, { highWaterMark: 1 });
+    void pipe(ws, sock, 1000);
+    for (let i = 0; i < 5; i++) ws.emit("message", { data: new Uint8Array(300).buffer });
+    await vi.waitFor(() => expect(ws.closes).toEqual([1011]));
+    expect(sock.closed).toBeGreaterThan(0);
+  });
+
+  it("keeps relaying while the queue stays under the cap", async () => {
+    const ws = fakeWS();
+    const sock = fakeSock();
+    void pipe(ws, sock, 1000);
+    for (let i = 0; i < 10; i++) {
+      ws.emit("message", { data: new Uint8Array(300).buffer });
+      await vi.waitFor(() => expect(concat(sock.written).length).toBe((i + 1) * 300));
+    }
+    expect(ws.closes).toEqual([]);
+  });
+
   it("writes websocket messages to the socket in order", async () => {
     const ws = fakeWS();
     const sock = fakeSock();

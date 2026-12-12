@@ -3,13 +3,18 @@ import type { Sock, WS } from "./handler";
 /** Largest WebSocket message the relay sends; socket reads are split to fit. */
 export const MAX_MESSAGE = 64 * 1024;
 
+/** Client bytes the relay holds for a slow target before giving up with 1011. */
+export const MAX_QUEUED = 16 * 1024 * 1024;
+
 /**
  * Relays bytes between an accepted WebSocket and a TCP socket until either side ends.
  * Binary messages only (text closes with 1003). Target EOF closes with 1000, socket
  * errors with 1011; a closed or failed WebSocket closes the socket. No half-close.
  */
-export function pipe(ws: WS, sock: Sock): Promise<void> {
+export function pipe(ws: WS, sock: Sock, maxQueued = MAX_QUEUED): Promise<void> {
   ws.accept();
+  // workerd delivers binary messages as Blob unless asked otherwise.
+  ws.binaryType = "arraybuffer";
   let finished = false;
   const finish = (code?: number) => {
     if (finished) return;
@@ -28,6 +33,8 @@ export function pipe(ws: WS, sock: Sock): Promise<void> {
 
   const writer = sock.writable.getWriter();
   let writes = Promise.resolve();
+  // Accepted WebSockets can't be paused, so cap what waits for the target instead.
+  let queued = 0;
   ws.addEventListener("message", (ev: { data: unknown }) => {
     if (finished) return;
     const data = ev.data;
@@ -35,7 +42,12 @@ export function pipe(ws: WS, sock: Sock): Promise<void> {
     if (data instanceof ArrayBuffer) chunk = new Uint8Array(data);
     else if (ArrayBuffer.isView(data)) chunk = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
     else return finish(1003);
-    writes = writes.then(() => writer.write(chunk)).catch(() => finish(1011));
+    queued += chunk.byteLength;
+    if (queued > maxQueued) return finish(1011);
+    writes = writes
+      .then(() => writer.write(chunk))
+      .then(() => void (queued -= chunk.byteLength))
+      .catch(() => finish(1011));
   });
   ws.addEventListener("close", () => finish());
   ws.addEventListener("error", () => finish());

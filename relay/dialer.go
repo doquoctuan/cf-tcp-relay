@@ -50,7 +50,7 @@ func (d *Dialer) DialContext(ctx context.Context, network, addr string) (net.Con
 
 	c, resp, err := websocket.Dial(ctx, u, &websocket.DialOptions{
 		HTTPClient: d.HTTPClient,
-		HTTPHeader: http.Header{"Authorization": {"Bearer " + d.Secret}},
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + strings.TrimSpace(d.Secret)}},
 	})
 	if err != nil {
 		if resp != nil && resp.StatusCode != http.StatusSwitchingProtocols {

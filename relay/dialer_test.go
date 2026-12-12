@@ -285,3 +285,18 @@ func TestDialCtxCancelledDuringHandshake(t *testing.T) {
 		t.Fatal("dial did not honour the context")
 	}
 }
+
+func TestSecretWithSurroundingWhitespace(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	relay := newFakeRelay(t, secret, map[string]bool{ln.Addr().String(): true})
+	// Secrets read from files, k8s secrets or .env often end with a newline.
+	conn, err := (&Dialer{URL: relay.URL, Secret: " " + secret + "\n"}).DialContext(context.Background(), "tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	conn.Close()
+}

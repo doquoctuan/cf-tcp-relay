@@ -41,7 +41,7 @@ Entries are comma-separated `host:port`. A port is required on every entry.
 ## Relaying
 
 - **Messages:** the relay uses binary messages only. A text message from the client closes the WebSocket with **1003**.
-- **Client → target:** each message is written to the TCP socket in arrival order.
+- **Client → target:** each message is written to the TCP socket in arrival order. At most **16 MiB** may wait for a slow target; past that the relay closes with **1011**.
 - **Target → client:** each read from the socket is sent as one or more messages of at most **64 KiB**. A client must accept messages up to 64 KiB.
 
 ## Closing

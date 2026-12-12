@@ -1,3 +1,4 @@
+# Rename to something neutral: the Worker is served at <name>.<subdomain>.workers.dev.
 name = "cf-tcp-relay"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"

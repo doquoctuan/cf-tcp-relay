@@ -23,7 +23,9 @@ pnpm install
 pnpm exec wrangler login
 ```
 
-1. In `worker/wrangler.toml`, set the hosts your apps need. An empty allowlist refuses everything:
+1. In `worker/wrangler.toml`, change `name` to something neutral that doesn't point back to you or your project. It becomes `<name>.<subdomain>.workers.dev`.
+
+   Then set the hosts your apps need. An empty allowlist refuses everything:
 
    ```toml
    [vars]
@@ -49,15 +51,21 @@ pnpm exec wrangler login
      go run ./examples/fetch https://httpbin.org/headers
    ```
 
-   For this test, `httpbin.org:443` must be in `ALLOW`. Remove it afterwards.
+   Run this from the repo root (`cd ..` first). For this test, `httpbin.org:443` must be in `ALLOW`. Remove it afterwards.
+
+   **Keeping the allowlist private:** in a public fork, `ALLOW` in `wrangler.toml` is committed to git. To keep it out, delete the `ALLOW` line under `[vars]` and run `pnpm exec wrangler secret put ALLOW` instead.
 
 ## Go usage
 
+Requires Go 1.26 or newer.
+
 ```sh
-go get github.com/doquoctuan/cf-tcp-relay
+go get github.com/doquoctuan/cf-tcp-relay/relay@latest
 ```
 
 ```go
+import "github.com/doquoctuan/cf-tcp-relay/relay"
+
 d := &relay.Dialer{URL: os.Getenv("RELAY_URL"), Secret: os.Getenv("RELAY_SECRET")}
 client := &http.Client{Transport: &http.Transport{DialContext: d.DialContext, ForceAttemptHTTP2: true}}
 ```
@@ -83,6 +91,7 @@ Other languages can speak the same protocol: see [docs/protocol.md](docs/protoco
 - **Billing.** Each relayed connection is one Worker request. Free covers 100,000 requests a day, and outbound traffic is not billed.
 - **CPU time on Free.** Free plan CPU is 10 ms per request. Whether long-lived connections stay within it is not yet verified. If connections drop under load, use the Paid plan and raise `limits.cpu_ms` in `wrangler.toml`.
 - **Long connections end.** Cloudflare can close a connection during runtime updates, after about 20 minutes. Clients should expect to reconnect; Go's `http.Transport` already does.
+- **Slow targets.** Data from your client that is waiting for the target is capped at 16 MiB per connection. Past that, the relay closes the connection with 1011. The other direction can't be capped: Workers give no way to see how much a WebSocket still has to send.
 - **Unreachable targets.** Workers can't open TCP connections to Cloudflare's own IP ranges.
 - **Not supported:** UDP and half-close.
 
@@ -93,8 +102,9 @@ Check Cloudflare's current terms yourself before you deploy. This project is mea
 ## Development
 
 ```sh
-cd worker && pnpm test && pnpm typecheck   # Worker
+cd worker && pnpm test && pnpm typecheck   # Worker unit tests
 go test -race ./...                        # Go client
+scripts/e2e.sh                             # Go client against the real Worker in workerd (wrangler dev)
 ```
 
 ## Prior art

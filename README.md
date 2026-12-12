@@ -35,7 +35,7 @@ pnpm exec wrangler login
 2. Set one or more secrets, comma-separated, each at least 32 characters:
 
    ```sh
-   openssl rand -base64 48 | pnpm exec wrangler secret put SECRETS
+   openssl rand -base64 48 | tee .cf-relay-secret | pnpm exec wrangler secret put SECRETS
    ```
 
 3. Deploy to a neutral `*.workers.dev` name:

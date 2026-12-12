@@ -1,0 +1,17 @@
+name = "cf-tcp-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Observability stays off on purpose: invocation logs would record each target in ?host=.
+# Turn it on only briefly when you need CPU numbers, then off again.
+[observability]
+enabled = false
+
+[vars]
+# Comma-separated host:port entries the relay may connect to, e.g.
+#   "api.example.com:443,*.example.org:443"
+# Empty means the relay refuses every request.
+ALLOW = ""
+
+# SECRETS (comma-separated, each at least 32 chars) is a secret, never a var:
+#   pnpm exec wrangler secret put SECRETS
